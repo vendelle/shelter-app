@@ -1,30 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shelter_app/features/auth/presentation/auth_providers.dart';
 import 'package:shelter_app/features/overview/presentation/widgets/export_walks_sheet.dart';
 import 'package:shelter_app/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import '../fakes/fake_auth_service.dart';
+
 Widget buildTestWidget({ExportWalksSheet sheet = const ExportWalksSheet()}) {
-  return MaterialApp(
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
+  return ProviderScope(
+    overrides: [
+      authServiceProvider.overrideWithValue(FakeAuthService(uid: 'uid')),
     ],
-    supportedLocales: AppLocalizations.supportedLocales,
-    locale: const Locale('en'),
-    home: Scaffold(
-      body: Builder(
-        builder: (context) => ElevatedButton(
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              builder: (_) => sheet,
-            );
-          },
-          child: const Text('Open Export'),
+    child: MaterialApp(
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('en'),
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => sheet,
+              );
+            },
+            child: const Text('Open Export'),
+          ),
         ),
       ),
     ),
@@ -112,11 +121,13 @@ void main() {
       tester,
     ) async {
       String? capturedUrl;
+      String? capturedToken;
       await tester.pumpWidget(
         buildTestWidget(
           sheet: ExportWalksSheet(
-            downloadCsv: (url) async {
+            downloadCsv: (url, idToken) async {
               capturedUrl = url;
+              capturedToken = idToken;
             },
           ),
         ),
@@ -138,6 +149,7 @@ void main() {
         capturedUrl,
         'https://shelter-app-plum.vercel.app/api/walks?format=csv&from=$expectedFrom&to=$expectedTo',
       );
+      expect(capturedToken, 'token-uid');
       expect(find.text('Export walks'), findsNothing);
     });
 
@@ -145,7 +157,7 @@ void main() {
       await tester.pumpWidget(
         buildTestWidget(
           sheet: ExportWalksSheet(
-            downloadCsv: (_) async {
+            downloadCsv: (_, _) async {
               throw Exception('download failed');
             },
           ),

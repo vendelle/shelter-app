@@ -5,8 +5,11 @@ import 'package:http/http.dart' as http;
 
 /// Download CSV on web — fetches data and triggers browser download via blob URL.
 /// Mirrors puszek's approach: fetch → blob → anchor click.
-Future<void> downloadCsv(String url) async {
-  final response = await http.get(Uri.parse(url));
+Future<void> downloadCsv(String url, String? idToken) async {
+  final response = await http.get(
+    Uri.parse(url),
+    headers: {if (idToken != null) 'Authorization': 'Bearer $idToken'},
+  );
   if (response.statusCode == 200) {
     // Use string body (not bodyBytes) to preserve text encoding and newlines.
     // Add UTF-8 BOM so Excel correctly detects encoding.
