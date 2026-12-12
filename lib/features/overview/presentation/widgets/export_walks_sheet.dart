@@ -1,25 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shelter_app/l10n/app_localizations.dart';
 
 import '../../../../core/api/api_client.dart';
+import '../../../auth/presentation/auth_providers.dart';
 import 'download_helper.dart' as download;
 
-/// Bottom sheet for exporting walks as CSV with date range filters.
-typedef CsvDownloader = Future<void> Function(String url);
+/// Downloads the CSV at [url], sending [idToken] as the Bearer token
+/// (the API rejects anonymous export requests with 401).
+typedef CsvDownloader = Future<void> Function(String url, String? idToken);
 
-class ExportWalksSheet extends StatefulWidget {
-  const ExportWalksSheet({
-    super.key,
-    this.downloadCsv = download.downloadCsv,
-  });
+/// Bottom sheet for exporting walks as CSV with date range filters.
+class ExportWalksSheet extends ConsumerStatefulWidget {
+  const ExportWalksSheet({super.key, this.downloadCsv = download.downloadCsv});
 
   final CsvDownloader downloadCsv;
 
   @override
-  State<ExportWalksSheet> createState() => _ExportWalksSheetState();
+  ConsumerState<ExportWalksSheet> createState() => _ExportWalksSheetState();
 }
 
-class _ExportWalksSheetState extends State<ExportWalksSheet> {
+class _ExportWalksSheetState extends ConsumerState<ExportWalksSheet> {
   late DateTime _fromDate;
   late DateTime _toDate;
   bool _isExporting = false;
@@ -66,7 +67,9 @@ class _ExportWalksSheetState extends State<ExportWalksSheet> {
       final to = _formatDate(_toDate);
       final url = '$baseUrl/api/walks?format=csv&from=$from&to=$to';
 
-      await widget.downloadCsv(url);
+      final idToken = await ref.read(authServiceProvider).idToken();
+
+      await widget.downloadCsv(url, idToken);
 
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -96,10 +99,7 @@ class _ExportWalksSheetState extends State<ExportWalksSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l10n.exportWalks,
-            style: theme.textTheme.titleLarge,
-          ),
+          Text(l10n.exportWalks, style: theme.textTheme.titleLarge),
           const SizedBox(height: 24),
           // From date
           _DatePickerRow(
@@ -166,7 +166,11 @@ class _DatePickerRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.calendar_today, size: 18, color: theme.colorScheme.primary),
+            Icon(
+              Icons.calendar_today,
+              size: 18,
+              color: theme.colorScheme.primary,
+            ),
           ],
         ),
       ),
